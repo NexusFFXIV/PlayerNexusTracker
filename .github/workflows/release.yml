@@ -88,22 +88,25 @@ jobs:
             exit 1
           }
           if ($rcRevision -gt 0) {
-            $candidateVersion = [version]("$numeric.0")
             $stableVersions = @(
               git tag --merged $tag --list 'v*' |
                 ForEach-Object {
                   if ($_ -match '^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$') {
                     [version]("$($Matches.major).$($Matches.minor).$($Matches.patch).0")
                   }
-                } |
-                Where-Object { $_ -lt $candidateVersion }
+                }
             )
             if ($stableVersions.Count -eq 0) {
-              Write-Host "::error::No earlier stable tag is reachable from '$tag'; cannot assign a monotonic release-candidate AssemblyVersion."
+              Write-Host "::error::No stable tag is reachable from '$tag'; cannot assign a release-candidate AssemblyVersion."
               exit 1
             }
-            $previousStable = $stableVersions | Sort-Object -Descending | Select-Object -First 1
-            $assemblyVersion = "$($previousStable.Major).$($previousStable.Minor).$($previousStable.Build).$rcRevision"
+            $latestStable = $stableVersions | Sort-Object -Descending | Select-Object -First 1
+            $tagBaseVersion = [version]("$numeric.0")
+            if ($latestStable -ne $tagBaseVersion) {
+              Write-Host "::error::Release-candidate tag '$tag' must use the latest stable version '$($latestStable.ToString(3))' as its first three components."
+              exit 1
+            }
+            $assemblyVersion = [version]("$numeric.$rcRevision")
           } else {
             $assemblyVersion = "$numeric.0"
           }

@@ -4,7 +4,7 @@ PlayerNexusTracker is a Dalamud plugin and uses tag-driven releases. Unlike the 
 
 ## Shared tag and version rule
 
-Use the same tag format across NexusFFXIV repositories: stable releases use `vMAJOR.MINOR.PATCH`, and release candidates use `vMAJOR.MINOR.PATCH-rc.N` (`N` starts at 1 and increases for each candidate). For Dalamud plugins, stable tags map to `MAJOR.MINOR.PATCH.0`. An RC uses the latest earlier stable tag's first three components plus the RC number as its fourth component. For example, with `v0.2.2` as the latest stable, `v0.2.3-rc.1` → `0.2.2.1`, `v0.2.3-rc.2` → `0.2.2.2`, and the eventual stable `v0.2.3` → `0.2.3.0`.
+Use the same tag format across NexusFFXIV repositories: stable releases use `vMAJOR.MINOR.PATCH`, and release candidates use `vMAJOR.MINOR.PATCH-rc.N` (`N` starts at 1 and increases for each candidate). For Dalamud plugins, stable tags map to `MAJOR.MINOR.PATCH.0`. An RC tag uses the current latest stable version as its first three components, followed by `-rc.N`; the assembly version uses those same three components and `N` as its fourth component. For example, with `v0.2.2` as the latest stable, `v0.2.2-rc.1` → `0.2.2.1`, `v0.2.2-rc.2` → `0.2.2.2`, and the eventual stable `v0.2.3` → `0.2.3.0`.
 
 ## The version comes from the tag — do not bump it by hand
 
@@ -14,9 +14,9 @@ This matters more than it looks. Dalamud decides whether an update exists by com
 
 > That is not hypothetical — v0.2.0 originally shipped with `AssemblyVersion` `0.1.2.0`, because the csproj carried a hardcoded version that nothing tied to the tag and this document never said to bump it. The release reached nobody and had to be recut.
 
-The release workflow now fails rather than publishing a mismatch. After building the zip it checks that **the tag, the manifest's `AssemblyVersion`, and the assembly inside the zip all agree**; any disagreement stops the release. `NexusFFXIV/DalamudRepo`'s build script additionally emits a warning if an entry's version disagrees with the tag its download link points at.
+The release workflow now fails rather than publishing a mismatch. After building the zip it checks that the manifest's `AssemblyVersion` matches the assembly inside the zip. For stable releases, the tag's numeric version maps to the first three assembly components with revision `0`; for RCs, the tag's numeric version maps to those same three components and `rc.N` maps to the fourth component. `NexusFFXIV/DalamudRepo`'s build script additionally emits a warning if an entry's version disagrees with the tag its download link points at.
 
-Release candidates use their numeric suffix as the fourth `AssemblyVersion` component after the latest stable version's numeric components. For example, with `v0.2.2` as the latest stable, `v0.2.3-rc.1` yields `0.2.2.1` and `v0.2.3-rc.2` yields `0.2.2.2`; the stable release can then be `v0.2.3` → `0.2.3.0`.
+Release candidates use the latest stable tag as their first three tag components and their numeric suffix as the fourth `AssemblyVersion` component. For example, with `v0.2.2` as the latest stable, `v0.2.2-rc.1` yields `0.2.2.1` and `v0.2.2-rc.2` yields `0.2.2.2`; the stable release then advances to `v0.2.3` → `0.2.3.0`.
 
 ## Cutting a release
 
@@ -48,17 +48,17 @@ Release candidates use their numeric suffix as the fourth `AssemblyVersion` comp
    ```
 
 5. **CI auto-builds + releases** via `.github/workflows/release.yml`:
-   - Resolve the version from the tag (`v0.2.3` → `Version=0.2.3`, `AssemblyVersion=0.2.3.0`; with `v0.2.2` as latest stable, `v0.2.3-rc.1` → `AssemblyVersion=0.2.2.1`)
+   - Resolve the version from the tag (`v0.2.3` → `Version=0.2.3`, `AssemblyVersion=0.2.3.0`; with `v0.2.2` as latest stable, `v0.2.2-rc.1` → `AssemblyVersion=0.2.2.1`)
    - Restore (pulls NexusKit + Modules NuGets from GitHub Packages)
    - Build in Release config with `-p:Version=<tag>`
    - Pack the plugin into `PlayerNexusTracker-<version>.zip` (DalamudPackager output)
-   - **Verify tag, manifest `AssemblyVersion` and the assembly inside the zip all match** — the release fails here rather than shipping a version users would never be offered
+   - **Verify the manifest `AssemblyVersion` matches the assembly inside the zip, and the tag maps to that assembly version using the stable/RC rule above** — the release fails here rather than shipping a version users would never be offered
    - Create a GitHub Release with auto-generated notes (PRs since the previous tag) and attach the zip. Those notes become the source for the Dalamud in-game changelog.
 
 6. **Verify**:
    - Release page: `https://github.com/NexusFFXIV/PlayerNexusTracker/releases/tag/v0.2.0`
    - `PlayerNexusTracker.zip` is attached as a release asset
-   - `AssemblyVersion` in the attached `PlayerNexusTracker.json` matches the tag (the workflow already gated on this; this is the human-readable confirmation)
+   - `AssemblyVersion` in the attached `PlayerNexusTracker.json` matches the assembly inside the zip and follows the tag mapping above (the workflow already gates on this)
    - After DalamudRepo rebuilds, `pluginmaster.json`'s `AssemblyVersion` / `TestingAssemblyVersion` match the versions in `DownloadLinkInstall` / `DownloadLinkTesting`
 
 ## Player distribution
@@ -98,13 +98,13 @@ Make sure the same fix lands on `main` so v0.3.0 doesn't regress.
 Tag with a suffix containing `-` to publish a testing build instead of a stable release:
 
 ```powershell
-git tag -a v0.2.0-rc.1 -m "v0.2.0-rc.1 — testing build for <reason>"
-git push origin v0.2.0-rc.1
+git tag -a v0.2.2-rc.1 -m "v0.2.2-rc.1 — testing build for <reason>"
+git push origin v0.2.2-rc.1
 ```
 
 What CI does differently from a stable tag:
 
-| Step | Stable tag (`v0.2.3`) | Pre-release tag (`v0.2.3-rc.1`) |
+| Step | Stable tag (`v0.2.3`) | Pre-release tag (`v0.2.2-rc.1`) |
 |---|---|---|
 | Build + zip | same | same |
 | GitHub Release | normal | **Pre-release** (set automatically because the tag contains `-`) |
@@ -121,6 +121,6 @@ The DalamudRepo build script keeps the two pointers consistent:
 - **Pre-release newer than stable** → testing pointer advances; stable pointer stays put until you tag the next stable version.
 - **Pre-release older than stable** (e.g. you cut stable after a quick fix) → testing pointer is pulled up to the stable version; no downgrade for testers.
 
-When you cut the stable version (`v0.2.3` after `v0.2.3-rc.1`/`-rc.2`), both pointers re-sync and the cycle starts over.
+When you cut the stable version (`v0.2.3` after `v0.2.2-rc.1`/`-rc.2`), both pointers re-sync and the cycle starts over.
 
 Suffix conventions (descending stability): `-rc.N`, `-beta.N`, `-preview.N`.
