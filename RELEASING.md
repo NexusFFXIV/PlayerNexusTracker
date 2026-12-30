@@ -98,8 +98,8 @@ Make sure the same fix lands on `main` so v0.3.0 doesn't regress.
 Tag with a suffix containing `-` to publish a testing build instead of a stable release:
 
 ```powershell
-git tag -a v0.2.0-rc.1 -m "v0.2.0-rc.1 — testing build for <reason>"
-git push origin v0.2.0-rc.1
+git tag -a v0.2.2-rc.1 -m "v0.2.2-rc.1 — testing build for <reason>"
+git push origin v0.2.2-rc.1
 ```
 
 What CI does differently from a stable tag:
