@@ -82,12 +82,31 @@ jobs:
             exit 1
           }
           $numeric = "$($Matches.major).$($Matches.minor).$($Matches.patch)"
-          $revision = if ($Matches.rc) { [int]$Matches.rc } else { 0 }
-          if ($revision -gt 65534) {
-            Write-Host "::error::Release-candidate number '$revision' exceeds the supported AssemblyVersion range (1-65534)."
+          $rcRevision = if ($Matches.rc) { [int]$Matches.rc } else { 0 }
+          if ($rcRevision -gt 65534) {
+            Write-Host "::error::Release-candidate number '$rcRevision' exceeds the supported AssemblyVersion range (1-65534)."
             exit 1
           }
-          $assemblyVersion = "$numeric.$revision"
+          if ($rcRevision -gt 0) {
+            $candidateVersion = [version]("$numeric.0")
+            $stableVersions = @(
+              git tag --merged $tag --list 'v*' |
+                ForEach-Object {
+                  if ($_ -match '^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$') {
+                    [version]("$($Matches.major).$($Matches.minor).$($Matches.patch).0")
+                  }
+                } |
+                Where-Object { $_ -lt $candidateVersion }
+            )
+            if ($stableVersions.Count -eq 0) {
+              Write-Host "::error::No earlier stable tag is reachable from '$tag'; cannot assign a monotonic release-candidate AssemblyVersion."
+              exit 1
+            }
+            $previousStable = $stableVersions | Sort-Object -Descending | Select-Object -First 1
+            $assemblyVersion = "$($previousStable.Major).$($previousStable.Minor).$($previousStable.Build).$rcRevision"
+          } else {
+            $assemblyVersion = "$numeric.0"
+          }
           "full=$full"               >> $env:GITHUB_OUTPUT
           "assembly=$assemblyVersion" >> $env:GITHUB_OUTPUT
           Write-Host "Version=$full  AssemblyVersion=$assemblyVersion"

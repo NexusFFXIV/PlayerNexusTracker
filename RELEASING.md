@@ -4,7 +4,7 @@ PlayerNexusTracker is a Dalamud plugin and uses tag-driven releases. Unlike the 
 
 ## Shared tag and version rule
 
-Use the same tag format across NexusFFXIV repositories: stable releases use `vMAJOR.MINOR.PATCH`, and release candidates use `vMAJOR.MINOR.PATCH-rc.N` (`N` starts at 1 and increases for each candidate). For Dalamud plugins, stable tags map to `MAJOR.MINOR.PATCH.0` and RC tags map to `MAJOR.MINOR.PATCH.N`. For example, `v0.2.3-rc.1` → `0.2.3.1`, `v0.2.3-rc.2` → `0.2.3.2`, and the following stable release `v0.2.4` → `0.2.4.0`. After an RC series, use the next patch for stable so Dalamud always sees a newer assembly version.
+Use the same tag format across NexusFFXIV repositories: stable releases use `vMAJOR.MINOR.PATCH`, and release candidates use `vMAJOR.MINOR.PATCH-rc.N` (`N` starts at 1 and increases for each candidate). For Dalamud plugins, stable tags map to `MAJOR.MINOR.PATCH.0`. An RC uses the latest earlier stable tag's first three components plus the RC number as its fourth component. For example, with `v0.2.2` as the latest stable, `v0.2.3-rc.1` → `0.2.2.1`, `v0.2.3-rc.2` → `0.2.2.2`, and the eventual stable `v0.2.3` → `0.2.3.0`.
 
 ## The version comes from the tag — do not bump it by hand
 
@@ -16,7 +16,7 @@ This matters more than it looks. Dalamud decides whether an update exists by com
 
 The release workflow now fails rather than publishing a mismatch. After building the zip it checks that **the tag, the manifest's `AssemblyVersion`, and the assembly inside the zip all agree**; any disagreement stops the release. `NexusFFXIV/DalamudRepo`'s build script additionally emits a warning if an entry's version disagrees with the tag its download link points at.
 
-Release candidates use their numeric suffix as the fourth `AssemblyVersion` component. `v0.2.3-rc.1` yields `0.2.3.1`, and `v0.2.3-rc.2` yields `0.2.3.2`; the stable release after that candidate series should use the next patch, such as `v0.2.4` → `0.2.4.0`.
+Release candidates use their numeric suffix as the fourth `AssemblyVersion` component after the latest stable version's numeric components. For example, with `v0.2.2` as the latest stable, `v0.2.3-rc.1` yields `0.2.2.1` and `v0.2.3-rc.2` yields `0.2.2.2`; the stable release can then be `v0.2.3` → `0.2.3.0`.
 
 ## Cutting a release
 
@@ -48,7 +48,7 @@ Release candidates use their numeric suffix as the fourth `AssemblyVersion` comp
    ```
 
 5. **CI auto-builds + releases** via `.github/workflows/release.yml`:
-   - Resolve the version from the tag (`v0.2.4` → `Version=0.2.4`, `AssemblyVersion=0.2.4.0`; `v0.2.3-rc.1` → `AssemblyVersion=0.2.3.1`)
+   - Resolve the version from the tag (`v0.2.3` → `Version=0.2.3`, `AssemblyVersion=0.2.3.0`; with `v0.2.2` as latest stable, `v0.2.3-rc.1` → `AssemblyVersion=0.2.2.1`)
    - Restore (pulls NexusKit + Modules NuGets from GitHub Packages)
    - Build in Release config with `-p:Version=<tag>`
    - Pack the plugin into `PlayerNexusTracker-<version>.zip` (DalamudPackager output)
@@ -104,7 +104,7 @@ git push origin v0.2.0-rc.1
 
 What CI does differently from a stable tag:
 
-| Step | Stable tag (`v0.2.4`) | Pre-release tag (`v0.2.3-rc.1`) |
+| Step | Stable tag (`v0.2.3`) | Pre-release tag (`v0.2.3-rc.1`) |
 |---|---|---|
 | Build + zip | same | same |
 | GitHub Release | normal | **Pre-release** (set automatically because the tag contains `-`) |
@@ -121,6 +121,6 @@ The DalamudRepo build script keeps the two pointers consistent:
 - **Pre-release newer than stable** → testing pointer advances; stable pointer stays put until you tag the next stable version.
 - **Pre-release older than stable** (e.g. you cut stable after a quick fix) → testing pointer is pulled up to the stable version; no downgrade for testers.
 
-When you cut the next stable version (`v0.2.4` after `v0.2.3-rc.1`/`-rc.2`), both pointers re-sync and the cycle starts over.
+When you cut the stable version (`v0.2.3` after `v0.2.3-rc.1`/`-rc.2`), both pointers re-sync and the cycle starts over.
 
 Suffix conventions (descending stability): `-rc.N`, `-beta.N`, `-preview.N`.
