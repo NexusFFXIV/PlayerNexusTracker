@@ -14,7 +14,7 @@ This matters more than it looks. Dalamud decides whether an update exists by com
 
 > That is not hypothetical — v0.2.0 originally shipped with `AssemblyVersion` `0.1.2.0`, because the csproj carried a hardcoded version that nothing tied to the tag and this document never said to bump it. The release reached nobody and had to be recut.
 
-The release workflow now fails rather than publishing a mismatch. After building the zip it checks that **the tag, the manifest's `AssemblyVersion`, and the assembly inside the zip all agree**; any disagreement stops the release. `NexusFFXIV/DalamudRepo`'s build script additionally emits a warning if an entry's version disagrees with the tag its download link points at.
+The release workflow now fails rather than publishing a mismatch. After building the zip it checks that the manifest's `AssemblyVersion` matches the assembly inside the zip. For stable releases, the tag's numeric version maps to the first three assembly components with revision `0`; for RCs, the tag's numeric version maps to those same three components and `rc.N` maps to the fourth component. `NexusFFXIV/DalamudRepo`'s build script additionally emits a warning if an entry's version disagrees with the tag its download link points at.
 
 Release candidates use the latest stable tag as their first three tag components and their numeric suffix as the fourth `AssemblyVersion` component. For example, with `v0.2.2` as the latest stable, `v0.2.2-rc.1` yields `0.2.2.1` and `v0.2.2-rc.2` yields `0.2.2.2`; the stable release then advances to `v0.2.3` → `0.2.3.0`.
 
@@ -52,13 +52,13 @@ Release candidates use the latest stable tag as their first three tag components
    - Restore (pulls NexusKit + Modules NuGets from GitHub Packages)
    - Build in Release config with `-p:Version=<tag>`
    - Pack the plugin into `PlayerNexusTracker-<version>.zip` (DalamudPackager output)
-   - **Verify tag, manifest `AssemblyVersion` and the assembly inside the zip all match** — the release fails here rather than shipping a version users would never be offered
+   - **Verify the manifest `AssemblyVersion` matches the assembly inside the zip, and the tag maps to that assembly version using the stable/RC rule above** — the release fails here rather than shipping a version users would never be offered
    - Create a GitHub Release with auto-generated notes (PRs since the previous tag) and attach the zip. Those notes become the source for the Dalamud in-game changelog.
 
 6. **Verify**:
    - Release page: `https://github.com/NexusFFXIV/PlayerNexusTracker/releases/tag/v0.2.0`
    - `PlayerNexusTracker.zip` is attached as a release asset
-   - `AssemblyVersion` in the attached `PlayerNexusTracker.json` matches the tag (the workflow already gated on this; this is the human-readable confirmation)
+   - `AssemblyVersion` in the attached `PlayerNexusTracker.json` matches the assembly inside the zip and follows the tag mapping above (the workflow already gates on this)
    - After DalamudRepo rebuilds, `pluginmaster.json`'s `AssemblyVersion` / `TestingAssemblyVersion` match the versions in `DownloadLinkInstall` / `DownloadLinkTesting`
 
 ## Player distribution
