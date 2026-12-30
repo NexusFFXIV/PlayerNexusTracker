@@ -76,22 +76,28 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          $full = $tag.TrimStart('v')                    # 0.2.0 or 0.2.0-rc.1
-          $numeric = ($full -split '-')[0]               # AssemblyVersion has no pre-release part
-          if ($numeric -notmatch '^\d+\.\d+\.\d+$') {
-            Write-Host "::error::Tag '$tag' does not look like vMAJOR.MINOR.PATCH[-suffix]; refusing to guess a version."
+          $full = $tag.TrimStart('v')
+          if ($full -notmatch '^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-rc\.(?<rc>[1-9]\d*))?$') {
+            Write-Host "::error::Tag '$tag' must use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N."
             exit 1
           }
+          $numeric = "$($Matches.major).$($Matches.minor).$($Matches.patch)"
+          $revision = if ($Matches.rc) { [int]$Matches.rc } else { 0 }
+          if ($revision -gt 65534) {
+            Write-Host "::error::Release-candidate number '$revision' exceeds the supported AssemblyVersion range (1-65534)."
+            exit 1
+          }
+          $assemblyVersion = "$numeric.$revision"
           "full=$full"               >> $env:GITHUB_OUTPUT
-          "assembly=$numeric.0"      >> $env:GITHUB_OUTPUT
-          Write-Host "Version=$full  AssemblyVersion=$numeric.0"
+          "assembly=$assemblyVersion" >> $env:GITHUB_OUTPUT
+          Write-Host "Version=$full  AssemblyVersion=$assemblyVersion"
 
       - name: Build (Release)
         env:
           GITHUB_PACKAGES_PAT: ${{ secrets.GITHUB_TOKEN }}
         run: >
           dotnet build PlayerNexusTracker.sln -c Release -p:Platform=x64 --no-restore
-          ${{ startsWith(github.ref, 'refs/tags/v') && format('-p:Version={0}', steps.version.outputs.full) || '' }}
+          ${{ startsWith(github.ref, 'refs/tags/v') && format('-p:Version={0} -p:AssemblyVersion={1} -p:FileVersion={1}', steps.version.outputs.full, steps.version.outputs.assembly) || '' }}
 
       - name: Package plugin
         if: startsWith(github.ref, 'refs/tags/v')
