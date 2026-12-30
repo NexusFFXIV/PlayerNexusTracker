@@ -2,6 +2,10 @@
 
 PlayerNexusTracker is a Dalamud plugin and uses tag-driven releases. Unlike the upstream lib repos, this one publishes a **`.zip` to a GitHub Release**, not a NuGet package — Dalamud's plugin loader picks it up from a repo manifest URL.
 
+## Shared tag and version rule
+
+Use the same tag format across NexusFFXIV repositories: stable releases use `vMAJOR.MINOR.PATCH`, and release candidates use `vMAJOR.MINOR.PATCH-rc.N` (`N` starts at 1 and increases for each candidate). For Dalamud plugins, stable tags map to `MAJOR.MINOR.PATCH.0` and RC tags map to `MAJOR.MINOR.PATCH.N`. For example, `v0.2.3-rc.1` → `0.2.3.1`, `v0.2.3-rc.2` → `0.2.3.2`, and the following stable release `v0.2.4` → `0.2.4.0`. After an RC series, use the next patch for stable so Dalamud always sees a newer assembly version.
+
 ## The version comes from the tag — do not bump it by hand
 
 `release.yml` passes `-p:Version=<tag>` to the build, so the tag you push *is* the version the plugin reports. The `<Version>0.0.0.0</Version>` in `PlayerNexusTracker.Plugin.csproj` is a development placeholder and must stay that way; a local build reporting `0.0.0.0` is intentional and reads as "not a release build".
@@ -12,7 +16,7 @@ This matters more than it looks. Dalamud decides whether an update exists by com
 
 The release workflow now fails rather than publishing a mismatch. After building the zip it checks that **the tag, the manifest's `AssemblyVersion`, and the assembly inside the zip all agree**; any disagreement stops the release. `NexusFFXIV/DalamudRepo`'s build script additionally emits a warning if an entry's version disagrees with the tag its download link points at.
 
-Note for pre-releases: `v0.2.0-rc.1` yields `AssemblyVersion` `0.2.0.0` — the same value the eventual stable `v0.2.0` gets, since assembly versions cannot express a pre-release suffix. Testers moving from `rc.1` to stable are therefore not offered an update by version alone. Use a distinct patch level (`v0.2.1-rc.1` → `v0.2.1`) when that matters.
+Release candidates use their numeric suffix as the fourth `AssemblyVersion` component. `v0.2.3-rc.1` yields `0.2.3.1`, and `v0.2.3-rc.2` yields `0.2.3.2`; the stable release after that candidate series should use the next patch, such as `v0.2.4` → `0.2.4.0`.
 
 ## Cutting a release
 
@@ -44,7 +48,7 @@ Note for pre-releases: `v0.2.0-rc.1` yields `AssemblyVersion` `0.2.0.0` — the 
    ```
 
 5. **CI auto-builds + releases** via `.github/workflows/release.yml`:
-   - Resolve the version from the tag (`v0.2.0` → `Version=0.2.0`, `AssemblyVersion=0.2.0.0`)
+   - Resolve the version from the tag (`v0.2.4` → `Version=0.2.4`, `AssemblyVersion=0.2.4.0`; `v0.2.3-rc.1` → `AssemblyVersion=0.2.3.1`)
    - Restore (pulls NexusKit + Modules NuGets from GitHub Packages)
    - Build in Release config with `-p:Version=<tag>`
    - Pack the plugin into `PlayerNexusTracker-<version>.zip` (DalamudPackager output)
@@ -100,7 +104,7 @@ git push origin v0.2.0-rc.1
 
 What CI does differently from a stable tag:
 
-| Step | Stable tag (`v0.2.0`) | Pre-release tag (`v0.2.0-rc.1`) |
+| Step | Stable tag (`v0.2.4`) | Pre-release tag (`v0.2.3-rc.1`) |
 |---|---|---|
 | Build + zip | same | same |
 | GitHub Release | normal | **Pre-release** (set automatically because the tag contains `-`) |
@@ -117,6 +121,6 @@ The DalamudRepo build script keeps the two pointers consistent:
 - **Pre-release newer than stable** → testing pointer advances; stable pointer stays put until you tag the next stable version.
 - **Pre-release older than stable** (e.g. you cut stable after a quick fix) → testing pointer is pulled up to the stable version; no downgrade for testers.
 
-When you cut the next stable version (`v0.2.0` after `v0.2.0-rc.1`/`-rc.2`), both pointers re-sync and the cycle starts over.
+When you cut the next stable version (`v0.2.4` after `v0.2.3-rc.1`/`-rc.2`), both pointers re-sync and the cycle starts over.
 
 Suffix conventions (descending stability): `-rc.N`, `-beta.N`, `-preview.N`.
