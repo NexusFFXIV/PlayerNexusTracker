@@ -124,3 +124,15 @@ The DalamudRepo build script keeps the two pointers consistent:
 When you cut the stable version (`v0.2.3` after `v0.2.2-rc.1`/`-rc.2`), both pointers re-sync and the cycle starts over.
 
 Suffix conventions (descending stability): `-rc.N`, `-beta.N`, `-preview.N`.
+
+## Promoting a tested release candidate
+
+When promoting a tested candidate to a stable release, use the last successful RC commit as the stable release commit. Remove every RC GitHub pre-release and its tag first (including earlier candidates), then create the stable tag on that same commit. For example, remove `v0.2.2-rc.1` (and any later RCs) and tag the tested commit `v0.2.3`; the resulting `AssemblyVersion` is `0.2.3.0`. The release workflow then publishes the stable release and refreshes the DalamudRepo catalog.
+
+Delete each candidate release and tag with:
+
+```powershell
+gh release delete v0.2.2-rc.1 --repo NexusFFXIV/PlayerNexusTracker --cleanup-tag --yes
+```
+
+Repeat for every `-rc.N` candidate that exists, then create and push the stable tag from the selected RC commit. Do not leave an RC release or tag behind after promotion.
